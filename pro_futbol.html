@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pro Fútbol: Partido, Prórroga y Penaltis</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { background: #0f172a; color: #f8fafc; display: flex; flex-direction: column; align-items: center; min-height: 100vh; padding: 16px; }
+    h1 { margin-bottom: 8px; color: #22c55e; font-size: 1.5rem; }
+    .hud { display: flex; gap: 16px; background: #1e293b; padding: 10px 20px; border-radius: 10px; margin-bottom: 12px; font-weight: 700; }
+    .pitch {
+      position: relative; width: 100%; max-width: 720px; height: 340px;
+      background: linear-gradient(90deg, #166534 0%, #15803d 50%, #166534 100%);
+      border: 3px solid #f8fafc; border-radius: 10px; overflow: hidden;
+      display: flex; flex-direction: column; justify-content: center; align-items: center;
+      text-align: center; padding: 20px;
+    }
+    .controls { display: flex; gap: 10px; margin-top: 14px; flex-wrap: wrap; justify-content: center; }
+    button {
+      background: #22c55e; color: #052e16; border: none; padding: 10px 20px;
+      border-radius: 8px; font-weight: 800; cursor: pointer; font-size: 0.95rem;
+    }
+    button:hover { opacity: 0.9; }
+    .log { margin-top: 12px; color: #cbd5e1; max-width: 720px; text-align: center; min-height: 24px; }
+  </style>
+</head>
+<body>
+  <h1>Pro Fútbol: Final de Copa</h1>
+  <div class="hud">
+    <div>LOCAL: <span id="sHome">0</span></div>
+    <div>VISITA: <span id="sAway">0</span></div>
+    <div>MIN: <span id="min">0</span>'</div>
+    <div id="phase">Partido</div>
+  </div>
+
+  <div class="pitch">
+    <h2 id="statusText">Pulsa "Iniciar / Siguiente jugada" para jugar</h2>
+    <p id="subText" style="margin-top:8px;color:#e2e8f0;">Si empatan al final del minuto 90 habrá prórroga y penaltis.</p>
+  </div>
+
+  <div class="controls" id="ctrlMain">
+    <button onclick="playTurn('ataque')">Atacar</button>
+    <button onclick="playTurn('control')" style="background:#38bdf8;">Controlar</button>
+    <button onclick="resetGame()" style="background:#f59e0b;">Reiniciar</button>
+  </div>
+
+  <div class="controls" id="ctrlPen" style="display:none;">
+    <button onclick="shootPen('L')">Tirar Izquierda</button>
+    <button onclick="shootPen('C')">Tirar Centro</button>
+    <button onclick="shootPen('R')">Tirar Derecha</button>
+  </div>
+
+  <div class="log" id="log"></div>
+
+  <script>
+    let home = 0, away = 0, min = 0, phase = 'reg', penH = 0, penA = 0, penRound = 0;
+    const elH = document.getElementById('sHome');
+    const elA = document.getElementById('sAway');
+    const elM = document.getElementById('min');
+    const elP = document.getElementById('phase');
+    const elSt = document.getElementById('statusText');
+    const elSub = document.getElementById('subText');
+    const elLog = document.getElementById('log');
+
+    function updateHUD() {
+      elH.textContent = home; elA.textContent = away; elM.textContent = min;
+    }
+
+    function playTurn(style) {
+      if (phase === 'pen' || phase === 'end') return;
+      min += 15;
+      const goalChance = style === 'ataque' ? 0.45 : 0.25;
+      const concedeChance = style === 'ataque' ? 0.30 : 0.15;
+      let msg = '';
+      if (Math.random() < goalChance) { home++; msg += '¡GOL del LOCAL! '; }
+      if (Math.random() < concedeChance) { away++; msg += 'Gol del rival.'; }
+      if (!msg) msg = 'Jugada disputada en el centro del campo.';
+      elLog.textContent = msg;
+      elSt.textContent = msg;
+
+      if (phase === 'reg' && min >= 90) {
+        if (home !== away) { finishMatch(); }
+        else { phase = 'et'; elP.textContent = 'Prórroga'; elSub.textContent = 'Empate al 90. ¡Empieza la prórroga!'; }
+      } else if (phase === 'et' && min >= 120) {
+        if (home !== away) { finishMatch(); }
+        else {
+          phase = 'pen'; elP.textContent = 'Penaltis';
+          document.getElementById('ctrlMain').style.display = 'none';
+          document.getElementById('ctrlPen').style.display = 'flex';
+          elSt.textContent = '¡Tanda de Penaltis!';
+          elSub.textContent = 'Elige dónde lanzar.';
+        }
+      }
+      updateHUD();
+    }
+
+    function shootPen(dir) {
+      if (phase !== 'pen') return;
+      penRound++;
+      const keeper = ['L','C','R'][Math.floor(Math.random()*3)];
+      const rivalGoal = Math.random() < 0.65;
+      let msg = '';
+      if (dir !== keeper) { penH++; msg += '¡Marcaste tu penalti! '; }
+      else { msg += 'El portero detuvo tu tiro. '; }
+      if (rivalGoal) { penA++; msg += 'El rival marcó.'; }
+      else { msg += 'El rival falló.'; }
+      elSt.textContent = `Penaltis: ${penH} - ${penA}`;
+      elSub.textContent = msg;
+      if (penRound >= 5 && penH !== penA) {
+        phase = 'end';
+        elP.textContent = 'Final';
+        elLog.textContent = penH > penA ? '¡Campeón en penaltis!' : 'Perdiste en la tanda de penaltis.';
+        document.getElementById('ctrlPen').style.display = 'none';
+      }
+    }
+
+    function finishMatch() {
+      phase = 'end'; elP.textContent = 'Final';
+      elSub.textContent = home > away ? '¡Victoria local!' : 'Derrota. Inténtalo de nuevo.';
+    }
+
+    function resetGame() {
+      home = 0; away = 0; min = 0; phase = 'reg'; penH = 0; penA = 0; penRound = 0;
+      elP.textContent = 'Partido';
+      elSt.textContent = 'Partido reiniciado';
+      elSub.textContent = 'Si empatan al minuto 90 habrá prórroga y penaltis.';
+      elLog.textContent = '';
+      document.getElementById('ctrlMain').style.display = 'flex';
+      document.getElementById('ctrlPen').style.display = 'none';
+      updateHUD();
+    }
+  </script>
+</body>
+</html>
